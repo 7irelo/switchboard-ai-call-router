@@ -24,6 +24,14 @@ public static class AgentBriefing
 {
     public static bool IsAgentNumber(TenantConfig config, string dialled) => config.Agent.Enabled && config.Agent.Extensions.Contains(dialled);
 
+    /// <summary>
+    /// Where the emergency guard sends a caller, or null when it stands aside. It stands aside only for the
+    /// emergency department's own staff, who would otherwise transfer the caller to themselves. Everyone else,
+    /// staff in other departments included, keeps the guard.
+    /// </summary>
+    public static string? EmergencyGuardTarget(TenantConfig config, string? staffDepartment) =>
+        config.IntentMap.TryGetValue(Intents.Emergency, out var emergency) && emergency != staffDepartment ? emergency : null;
+
     public static AgentStart Build(TenantConfig config, TenantContext context, DateTimeOffset now, string callerNumber, string purpose = "", string dialled = "")
     {
         var agent = config.Agent;

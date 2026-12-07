@@ -114,6 +114,20 @@ public class AgentBriefingTests
     }
 
     [Fact]
+    public void The_emergency_guard_stands_aside_only_for_the_emergency_teams_own_staff()
+    {
+        foreach (var id in Repo.TenantIds())
+        {
+            var config = Repo.Tenant(id);
+            var emergency = config.IntentMap[Intents.Emergency];
+            Assert.Equal(emergency, AgentBriefing.EmergencyGuardTarget(config, null)); // The receptionist.
+            Assert.Null(AgentBriefing.EmergencyGuardTarget(config, emergency));
+            // Staff anywhere else still put an emergency through, whatever the model does.
+            Assert.All(config.Departments.Where(d => d.Id != emergency), d => Assert.Equal(emergency, AgentBriefing.EmergencyGuardTarget(config, d.Id)));
+        }
+    }
+
+    [Fact]
     public void Every_department_has_a_staff_member_and_unknown_ones_are_refused()
     {
         foreach (var id in Repo.TenantIds())

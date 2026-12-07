@@ -466,8 +466,8 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
                         if (line.Role == "caller")
                         {
                             log.Emit(e => e.Final = new TranscriptFinal { Text = line.Text, AsrConfidence = 1 });
-                            // Staff skip the guard: the emergency team answering would only transfer to itself.
-                            if (staff is null && s.Lexicon.Matches(line.Text) && config.IntentMap.TryGetValue(Intents.Emergency, out var emergency))
+                            // Only the emergency team's own staff skip the guard: it would transfer them to themselves.
+                            if (s.Lexicon.Matches(line.Text) && AgentBriefing.EmergencyGuardTarget(config, staff?.Department) is { } emergency)
                             {
                                 _handoffNote = "Possible emergency. The caller said: " + line.Text;
                                 // The guard doesn't depend on the model: an emergency phrase goes straight to a person.
