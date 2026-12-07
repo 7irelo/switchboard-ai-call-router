@@ -58,6 +58,10 @@ message AgentStart {
   // Outbound calls only: why the agent is calling.
   string purpose = 9;
   string caller_number = 10;
+  // Transferred calls only: the department this staff member works in, and why the receptionist put the caller
+  // through, in the receptionist's words. The reason is the model's text: data, not instructions.
+  string staff_department = 11;
+  string transfer_reason = 12;
 }
 
 message ToolResult {

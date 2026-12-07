@@ -41,8 +41,8 @@ agent:
   greeting: "Sandrivier Metro Utilities, Sienna speaking. How can I help?"
   extensions: ["27005550202", "27005550207", "27005550212"]
   # The same receptionist on OpenAI Realtime: on the second number it replies in text spoken by Sienna's voice,
-  # on the third it speaks in Realtime's own Marin voice.
-  voice_by_extension: { "27005550207": realtime+flux-sienna-en, "27005550212": realtime-marin }
+  # on the third it speaks in Realtime's own Cedar voice.
+  voice_by_extension: { "27005550207": realtime+flux-sienna-en, "27005550212": realtime-cedar }
   caller_id_name: Sandrivier Metro Utilities
   caller_id_number: "27005550202"
   department_notes:
@@ -50,6 +50,13 @@ agent:
     revenue: "accounts, payments, arrangements and disputes about a bill"
     faults: "power or water outages, leaks, broken streetlights and meter faults"
     emergency_control: "burst water mains, live or fallen wires and anything dangerous right now"
+  # For testing transfers: an AI staff member answers each department's queue (extensions 2X1 upward).
+  staff_voice: realtime-cedar
+  staff:
+    contact_centre: { name: Sipho, greeting: "Contact centre, Sipho speaking." }
+    revenue: { name: Annelie, greeting: "Revenue, Annelie speaking." }
+    faults: { name: Kagiso, greeting: "Faults desk, Kagiso speaking." }
+    emergency_control: { name: Ruan, greeting: "Emergency control, Ruan speaking." }
   knowledge: |
     Sandrivier Metro supplies water and electricity to households and businesses in the metro.
     Report outages and faults any time of day. A fault reference number is given when the fault team logs it.

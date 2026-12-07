@@ -86,6 +86,8 @@ def persona_from(start: agent_pb2.AgentStart) -> Persona:
         departments=[Department(d.id, d.handles, d.open_now, d.when_closed, d.emergency) for d in start.departments],
         local_time=start.local_time,
         purpose=start.purpose,
+        staff_department=start.staff_department,
+        transfer_reason=start.transfer_reason,
     )
 
 

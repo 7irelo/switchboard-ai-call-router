@@ -41,14 +41,20 @@ agent:
   greeting: "Thornveld Animal Hospital, Gemma speaking. How can I help?"
   extensions: ["27005550201", "27005550206", "27005550211"]
   # The same receptionist on OpenAI Realtime: on the second number it replies in text spoken by Sienna's voice,
-  # on the third it speaks in Realtime's own Marin voice.
-  voice_by_extension: { "27005550206": realtime+flux-sienna-en, "27005550211": realtime-marin }
+  # on the third it speaks in Realtime's own Cedar voice.
+  voice_by_extension: { "27005550206": realtime+flux-sienna-en, "27005550211": realtime-cedar }
   caller_id_name: Thornveld Animal Hospital
   caller_id_number: "27005550201"
   department_notes:
     reception: "appointments, vaccinations, collecting pets, prescriptions and general questions"
     accounts: "invoices, payments, statements and medical aid for pets"
     on_call_vet: "the vet on call, for emergencies at any hour"
+  # For testing transfers: an AI staff member answers each department's queue (extensions 2X1 upward).
+  staff_voice: realtime-cedar
+  staff:
+    reception: { name: Lerato, greeting: "Reception, Lerato speaking." }
+    accounts: { name: Pieter, greeting: "Accounts, Pieter speaking." }
+    on_call_vet: { name: Thandeka, greeting: "On-call vet line, Thandeka speaking." }
   knowledge: |
     Thornveld Animal Hospital is a small-animal hospital for dogs, cats, rabbits and birds. No farm animals or reptiles.
     Address: 14 Acacia Road, Thornveld. Free parking at the back.

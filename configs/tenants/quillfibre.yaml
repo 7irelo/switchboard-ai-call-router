@@ -41,8 +41,8 @@ agent:
   greeting: "Quillfibre Internet, Colin speaking. How can I help?"
   extensions: ["27005550203", "27005550208", "27005550213"]
   # The same receptionist on OpenAI Realtime: on the second number it replies in text spoken by Sienna's voice,
-  # on the third it speaks in Realtime's own Marin voice.
-  voice_by_extension: { "27005550208": realtime+flux-sienna-en, "27005550213": realtime-marin }
+  # on the third it speaks in Realtime's own Cedar voice.
+  voice_by_extension: { "27005550208": realtime+flux-sienna-en, "27005550213": realtime-cedar }
   caller_id_name: Quillfibre Internet
   caller_id_number: "27005550203"
   department_notes:
@@ -51,6 +51,14 @@ agent:
     retention: "cancellations and anyone thinking of leaving"
     billing_team: "invoices, payments and refunds"
     noc: "area-wide outages and damaged cables that could hurt someone"
+  # For testing transfers: an AI staff member answers each department's queue (extensions 2X1 upward).
+  staff_voice: realtime-cedar
+  staff:
+    frontline: { name: Ayesha, greeting: "Quillfibre support, Ayesha speaking." }
+    sales: { name: Johan, greeting: "Sales, Johan speaking." }
+    retention: { name: Nomvula, greeting: "Accounts and cancellations, Nomvula speaking." }
+    billing_team: { name: Craig, greeting: "Billing, Craig speaking." }
+    noc: { name: Bongani, greeting: "Network operations, Bongani speaking." }
   knowledge: |
     Quillfibre sells home fibre internet. Packages: 50 megabits for R449 a month, 200 megabits for R749, and 1 gigabit for R1099. All uncapped, month to month, with a free router.
     Installation takes five to ten working days after an order, and is free.

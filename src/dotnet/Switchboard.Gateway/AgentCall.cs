@@ -57,6 +57,23 @@ public static class AgentBriefing
         return start;
     }
 
+    /// <summary>A call put through to a department's queue, answered by that department's AI staff member.</summary>
+    public static AgentStart BuildStaff(TenantConfig config, TenantContext context, DateTimeOffset now, string callerNumber, string department, string reason)
+    {
+        var member = config.Agent.Staff[department];
+        var start = Build(config, context, now, callerNumber);
+        start.AgentName = member.Name;
+        start.Greeting = member.Greeting;
+        start.Voice = config.Agent.StaffVoice;
+        start.StaffDepartment = department;
+        start.TransferReason = reason.Length > AgentTools.MaxField ? reason[..AgentTools.MaxField] : reason;
+        // The other departments stay, so staff can pass a caller on; their own is described in the prompt.
+        var own = start.Departments.First(d => d.Id == department);
+        start.Departments.Remove(own);
+        start.Departments.Insert(0, own);
+        return start;
+    }
+
     public static string LocalTime(TenantConfig config, DateTimeOffset now)
     {
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(config.Timezone));
@@ -72,7 +89,8 @@ public static class AgentTools
 {
     public const int MaxField = 500;
 
-    public sealed record Result(bool Ok, string Content, string Detail, string? ApprovedTransfer = null, bool Hangup = false);
+    /// <summary>Note: for an approved transfer, the agent's reason, which the staff member who answers is told.</summary>
+    public sealed record Result(bool Ok, string Content, string Detail, string? ApprovedTransfer = null, bool Hangup = false, string Note = "");
 
     public static Result Execute(TenantConfig config, ToolCall call, ConversationLog log, DateTimeOffset now)
     {
@@ -105,7 +123,7 @@ public static class AgentTools
                 var content = open
                     ? Json(new { status = "connecting", department })
                     : Json(new { status = "closed", department, handled_by = closedAction == "voicemail" ? "voicemail" : config.Fallback.Department });
-                return new Result(true, content, department, ApprovedTransfer: department);
+                return new Result(true, content, department, ApprovedTransfer: department, Note: Text(args, "reason"));
             }
 
             case "take_message":

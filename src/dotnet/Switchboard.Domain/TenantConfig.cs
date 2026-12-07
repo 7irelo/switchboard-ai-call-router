@@ -89,6 +89,16 @@ public sealed record AgentProfile
     public string CallerIdNumber { get; init; } = "";
     /// <summary>What each department handles, in words, so the agent can choose where to transfer.</summary>
     public ImmutableDictionary<string, string> DepartmentNotes { get; init; } = ImmutableDictionary<string, string>.Empty;
+    /// <summary>For testing transfers: an AI staff member who answers each department's queue.</summary>
+    public ImmutableDictionary<string, StaffMember> Staff { get; init; } = ImmutableDictionary<string, StaffMember>.Empty;
+    public string StaffVoice { get; init; } = "realtime-cedar";
+}
+
+/// <summary>An AI stand-in for a person in one department, so a transfer reaches someone who talks back.</summary>
+public sealed record StaffMember
+{
+    public string Name { get; init; } = "";
+    public string Greeting { get; init; } = "";
 }
 
 /// <summary>An immutable tenant configuration. Each decision records the version it used.</summary>
@@ -226,6 +236,15 @@ public sealed record TenantConfig
             foreach (var dept in Agent.DepartmentNotes.Keys)
             {
                 if (!ids.Contains(dept)) errors.Add($"agent note for unknown department {dept}");
+            }
+
+            if (!System.Text.RegularExpressions.Regex.IsMatch(Agent.StaffVoice, AgentProfile.VoicePattern)) errors.Add($"staff voice {Agent.StaffVoice} isn't a known voice");
+            foreach (var (dept, member) in Agent.Staff)
+            {
+                if (!ids.Contains(dept)) errors.Add($"staff member for unknown department {dept}");
+                if (member.Name.Length is 0 or > 40) errors.Add($"staff name for {dept} must be 1 to 40 characters");
+                if (member.Greeting.Length is 0 or > AgentProfile.MaxGreetingChars) errors.Add($"staff greeting for {dept} must be 1 to {AgentProfile.MaxGreetingChars} characters");
+                if (member.Greeting.Contains("</business>", StringComparison.OrdinalIgnoreCase) || member.Greeting.Contains("</caller>", StringComparison.OrdinalIgnoreCase)) errors.Add("staff greeting contains a reserved delimiter");
             }
 
             foreach (var number in Agent.Extensions)

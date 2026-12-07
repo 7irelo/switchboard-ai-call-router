@@ -40,14 +40,20 @@ agent:
   greeting: "Marula Ridge College, Hannah speaking. How can I help?"
   extensions: ["27005550204", "27005550209", "27005550214"]
   # The same receptionist on OpenAI Realtime: on the second number it replies in text spoken by Sienna's voice,
-  # on the third it speaks in Realtime's own Marin voice.
-  voice_by_extension: { "27005550209": realtime+flux-sienna-en, "27005550214": realtime-marin }
+  # on the third it speaks in Realtime's own Cedar voice.
+  voice_by_extension: { "27005550209": realtime+flux-sienna-en, "27005550214": realtime-cedar }
   caller_id_name: Marula Ridge College
   caller_id_number: "27005550204"
   department_notes:
     school_office: "admissions, enrolment, absences, events and general questions"
     bursar: "school fees, statements and payment plans"
     duty_teacher: "the duty teacher, for a child's safety or anything urgent during or after school"
+  # For testing transfers: an AI staff member answers each department's queue (extensions 2X1 upward).
+  staff_voice: realtime-cedar
+  staff:
+    school_office: { name: Priya, greeting: "School office, Priya speaking." }
+    bursar: { name: Hendrik, greeting: "Bursar's office, Hendrik speaking." }
+    duty_teacher: { name: Zanele, greeting: "Duty teacher, Zanele speaking." }
   knowledge: |
     Marula Ridge College is an independent school for Grades 8 to 12.
     The office is open Monday to Thursday 07:00 to 15:00 and Friday 07:00 to 14:00, during term.

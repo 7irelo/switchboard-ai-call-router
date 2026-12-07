@@ -179,6 +179,18 @@ public sealed class AriClient
     public Task ContinueAsync(string channel, string context, string extension, CancellationToken ct) =>
         PostAsync($"channels/{channel}/continue?context={context}&extension={Uri.EscapeDataString(extension)}&priority=1", ct);
 
+    public Task SetVariableAsync(string channel, string name, string value, CancellationToken ct) =>
+        PostAsync($"channels/{channel}/variable?variable={Uri.EscapeDataString(name)}&value={Uri.EscapeDataString(value)}", ct);
+
+    /// <summary>A channel variable, or "" when it isn't set.</summary>
+    public async Task<string> GetVariableAsync(string channel, string name, CancellationToken ct)
+    {
+        using var response = await _http.GetAsync($"channels/{channel}/variable?variable={Uri.EscapeDataString(name)}", ct);
+        if (!response.IsSuccessStatusCode) return "";
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.TryGetProperty("value", out var value) ? value.GetString() ?? "" : "";
+    }
+
     public async Task HangupAsync(string channel)
     {
         using var _ = await _http.DeleteAsync($"channels/{channel}");

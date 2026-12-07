@@ -89,6 +89,17 @@ public sealed class CallManager(CallServices services, OutboundCalls outbound)
 
             session = new CallSession(id, entry.Config.Agent.Extensions[0], services, call.Destination, call.Purpose);
         }
+        else if (did == "staff")
+        {
+            // A department's queue rang its AI staff member: staff,<tenant>,<department>.
+            if (args.Length < 3 || services.Configs.Get(args[1]) is not { } entry || !entry.Config.Agent.Staff.ContainsKey(args[2]))
+            {
+                _ = services.Ari.HangupAsync(id);
+                return;
+            }
+
+            session = new CallSession(id, "", services, caller, staff: new StaffCall(args[1], args[2]));
+        }
         else
         {
             session = new CallSession(id, did, services, caller);
@@ -127,9 +138,16 @@ public sealed class CallManager(CallServices services, OutboundCalls outbound)
     }
 }
 
+/// <summary>A call answered by a department's AI staff member, which a queue rang after a transfer.</summary>
+public sealed record StaffCall(string Tenant, string Department);
+
 /// <summary>One caller's state machine: answer, greet, listen, decide, act. Always ends somewhere safe.</summary>
-public sealed class CallSession(string channelId, string did, CallServices s, string callerNumber = "", string purpose = "")
+public sealed class CallSession(string channelId, string did, CallServices s, string callerNumber = "", string purpose = "", StaffCall? staff = null)
 {
+    /// <summary>Why this call is being put through, for whoever answers next. Inherited down the queue's channels.</summary>
+    private const string ReasonVariable = "SB_REASON";
+    private string _handoffNote = "";
+
     private static readonly TimeSpan AgentStartDeadline = TimeSpan.FromSeconds(10);
     private const int MaxReprompts = 1;
     // Long enough for a slow CPU Whisper to answer: a late route beats losing what the caller said.
@@ -229,7 +247,7 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
 
     public async Task RunAsync()
     {
-        var tenant = s.Configs.Resolve("did", did);
+        var tenant = staff?.Tenant ?? s.Configs.Resolve("did", did);
         if (tenant is null || s.Configs.Get(tenant) is not { } entry)
         {
             s.Log.LogWarning("no tenant for the dialled number: hanging up");
@@ -239,6 +257,12 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
 
         if (!s.Limiter.TryEnter(tenant))
         {
+            if (staff is not null)
+            {
+                await s.Ari.HangupAsync(channelId);
+                return;
+            }
+
             await s.Ari.ContinueAsync(channelId, "departments", entry.Config.DepartmentById(entry.Config.Fallback.Department).Target, CancellationToken.None);
             return;
         }
@@ -251,7 +275,8 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
         try
         {
             var ct = _gone.Token;
-            log.Emit(e => e.Started = new ConversationStarted { EntryPoint = purpose.Length > 0 ? "outbound:" + did : did });
+            var entryPoint = staff is not null ? "staff:" + staff.Department : purpose.Length > 0 ? "outbound:" + did : did;
+            log.Emit(e => e.Started = new ConversationStarted { EntryPoint = entryPoint });
             if (purpose.Length == 0) await s.Ari.AnswerAsync(channelId, ct); // An outbound call is already answered.
             bridge = await s.Ari.CreateBridgeAsync(ct);
             mediaChannel = await s.Ari.CreateExternalMediaAsync(channelId, ct);
@@ -261,7 +286,7 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
 
             Decision? decision = null;
             Dictionary<string, double> stages = [];
-            if (AgentBriefing.IsAgentNumber(entry.Config, did))
+            if (staff is not null || AgentBriefing.IsAgentNumber(entry.Config, did))
             {
                 var outcome = await RunAgentAsync(entry.Config, entry.Version, conversation, tenant, socket, log, ct);
                 trace?.SetTag("agent.outcome", outcome.Kind.ToString());
@@ -275,6 +300,14 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
                 if (outcome.Kind == AgentOutcomeKind.Route)
                 {
                     decision = outcome.Decision;
+                }
+                else if (staff is not null)
+                {
+                    // Staff are reached through a queue: sending them back to it could loop, so the call ends.
+                    s.Log.LogWarning("staff agent unavailable, ending the call: {Reason}", outcome.Reason);
+                    log.Emit(e => e.Ended = new ConversationEnded { Reason = "staff_" + outcome.Reason });
+                    await s.Ari.HangupAsync(channelId);
+                    return;
                 }
                 else
                 {
@@ -299,6 +332,8 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
             bridge = null;
             await s.Ari.HangupAsync(mediaChannel);
             mediaChannel = null;
+            // "__" makes it carry down to the channels the queue creates, so the staff member hears why.
+            await s.Ari.SetVariableAsync(channelId, "__" + ReasonVariable, _handoffNote, ct);
             await s.Ari.ContinueAsync(channelId, "departments", target, ct);
             stages["route_cmd"] = routeClock.Elapsed.TotalMilliseconds;
             routeSpan?.Stop();
@@ -326,6 +361,12 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
         {
             // A caller always ends up somewhere: any failure here sends them to the tenant's fallback.
             s.Log.LogError("call failed, sending to fallback: {Error}: {Message}", e.GetType().Name, e.Message);
+            if (staff is not null)
+            {
+                await s.Ari.HangupAsync(channelId); // A staff call came from that fallback's queue already.
+                return;
+            }
+
             try
             {
                 await s.Ari.ContinueAsync(channelId, "departments", entry.Config.DepartmentById(entry.Config.Fallback.Department).Target, CancellationToken.None);
@@ -354,7 +395,10 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
         var ending = "caller hung up";
         using var agentCall = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var up = Channel.CreateUnbounded<AgentUp>(new UnboundedChannelOptions { SingleReader = true });
-        var start = AgentBriefing.Build(config, s.Signer.Sign(tenant, conversation, version), DateTimeOffset.UtcNow, callerNumber, purpose, did);
+        var context = s.Signer.Sign(tenant, conversation, version);
+        var start = staff is null
+            ? AgentBriefing.Build(config, context, DateTimeOffset.UtcNow, callerNumber, purpose, did)
+            : AgentBriefing.BuildStaff(config, context, DateTimeOffset.UtcNow, callerNumber, staff.Department, await s.Ari.GetVariableAsync(channelId, ReasonVariable, ct));
         up.Writer.TryWrite(new AgentUp { Start = start });
         var spoke = false;
         try
@@ -387,6 +431,7 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
                     {
                         await SendCommandAsync(socket, "FLUSH_MEDIA");
                         ending = "caller pressed 0 for a person";
+                        _handoffNote = "The caller pressed 0 to speak to a person.";
                         return AgentOutcome.RouteTo(config, config.Fallback.Department, "agent_dtmf_0", DateTimeOffset.UtcNow);
                     }
 
@@ -421,8 +466,10 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
                         if (line.Role == "caller")
                         {
                             log.Emit(e => e.Final = new TranscriptFinal { Text = line.Text, AsrConfidence = 1 });
-                            if (s.Lexicon.Matches(line.Text) && config.IntentMap.TryGetValue(Intents.Emergency, out var emergency))
+                            // Staff skip the guard: the emergency team answering would only transfer to itself.
+                            if (staff is null && s.Lexicon.Matches(line.Text) && config.IntentMap.TryGetValue(Intents.Emergency, out var emergency))
                             {
+                                _handoffNote = "Possible emergency. The caller said: " + line.Text;
                                 // The guard doesn't depend on the model: an emergency phrase goes straight to a person.
                                 await SendCommandAsync(socket, "FLUSH_MEDIA");
                                 ending = "emergency phrase: transferred to " + emergency;
@@ -437,6 +484,7 @@ public sealed class CallSession(string channelId, string did, CallServices s, st
                         break;
                     case AgentDown.PayloadOneofCase.ToolCall:
                         var result = AgentTools.Execute(config, m.ToolCall, log, DateTimeOffset.UtcNow);
+                        if (result.ApprovedTransfer is not null) _handoffNote = result.Note;
                         var toolName = m.ToolCall.Name;
                         log.Emit(e => e.Tool = new ToolInvoked { Name = toolName, Ok = result.Ok, Detail = result.Detail });
                         up.Writer.TryWrite(new AgentUp { ToolResult = new ToolResult { CallId = m.ToolCall.CallId, Ok = result.Ok, Content = result.Content } });

@@ -64,10 +64,24 @@ You don't need a phone number from a carrier to try it. A free SIP softphone on 
 |---|---|
 | `101` to `105` | The receptionist for each tenant: Gemma (animal hospital), Sienna (utilities), Colin (fibre internet), Hannah (school), Kit (insurance broker), all with Deepgram's Sienna voice |
 | `106` to `110` | The same receptionists on OpenAI Realtime (`gpt-realtime-mini`), which hears the caller's voice directly and replies in text that Sienna's Deepgram voice speaks. About 1 s from the caller stopping to the reply, against about 2.3 s for the cascade |
-| `111` to `115` | The same receptionists on OpenAI Realtime alone, hearing and speaking in one model with its Marin voice. About 0.8 s to the reply, and no Deepgram in the loop |
+| `111` to `115` | The same receptionists on OpenAI Realtime alone, hearing and speaking in one model with its Cedar voice. About 0.8 s to the reply, and no Deepgram in the loop |
+| `2X1` and up | A department's AI staff member directly, where `X` matches the receptionist's number: `211` is Thornveld's reception, `212` its accounts, `213` its on-call vet |
+| `3X1` and up | A department's queue, the way a transfer reaches it: `312` is Thornveld's accounts queue |
 | `600` | Echo test: you hear yourself |
 
-Press `0` at any time to reach a person. To play the staff member, sign a second softphone in as `desk` (password `DESK_SIP_PASSWORD`): every transfer rings it, labelled with the department. Without it, departments are a SIPp stand-in that answers and stays silent.
+Press `0` at any time to reach a person.
+
+**Transfers reach someone.** Every department has a queue in Asterisk (`deploy/asterisk/conf/queues.conf`) and an AI staff member on an extension, named in each tenant's `agent.staff` and speaking with OpenAI Realtime's Cedar voice. When a receptionist transfers you, the queue rings the `desk` softphone first if one is signed in (password `DESK_SIP_PASSWORD`), for 12 seconds, then the staff member, who answers as their department ("Accounts, Pieter speaking.") and is told the receptionist's reason, so you don't start over. Staff can pass you on to another department, take a message or book a callback.
+
+| Business | Departments, staff extension `2X1` up, queue `3X1` up |
+|---|---|
+| Thornveld Animal Hospital (`101`) | reception: Lerato, accounts: Pieter, on-call vet: Thandeka |
+| Sandrivier Metro Utilities (`102`) | contact centre: Sipho, revenue: Annelie, faults: Kagiso, emergency control: Ruan |
+| Quillfibre Internet (`103`) | frontline: Ayesha, sales: Johan, retention: Nomvula, billing: Craig, network operations: Bongani |
+| Marula Ridge College (`104`) | school office: Priya, bursar: Hendrik, duty teacher: Zanele |
+| Blue Aloe Cover Brokers (`105`) | front desk: Fatima, policy admin: Werner, claims: Lindiwe, 24-hour assist: Tshepo |
+
+Only calls from the softphone go through the queues. The automated test callers still reach a silent SIPp stand-in, so their checks on which department was reached hold.
 
 To have the agent phone you: `POST /v1/agent/calls` with `{"destination": "softphone", "purpose": "...", "consent": true}` and a tenant key. A real number needs a SIP trunk (`OUTBOUND_TRUNK`), and consent is always required.
 

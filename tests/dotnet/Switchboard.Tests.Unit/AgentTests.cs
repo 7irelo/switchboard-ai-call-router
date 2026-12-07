@@ -26,6 +26,7 @@ public class AgentToolTests
         var result = Run("transfer_to_department", new { department = "reception", reason = "booking" });
         Assert.True(result.Ok);
         Assert.Equal("reception", result.ApprovedTransfer);
+        Assert.Equal("booking", result.Note); // Passed on to the staff member who answers.
         Assert.Contains("connecting", result.Content, StringComparison.Ordinal);
     }
 
@@ -96,6 +97,34 @@ public class AgentBriefingTests
         var compared = config with { Agent = config.Agent with { Extensions = config.Agent.Extensions.Add("27005550206"), VoiceByExtension = config.Agent.VoiceByExtension.SetItem("27005550206", "kokoro-af_heart") } };
         Assert.Equal("kokoro-af_heart", AgentBriefing.Build(compared, context, DateTimeOffset.UtcNow, "", dialled: "27005550206").Voice);
         Assert.False(AgentBriefing.IsAgentNumber(config with { Agent = config.Agent with { Enabled = false } }, "27005550201"));
+    }
+
+    [Fact]
+    public void A_staff_member_answers_as_their_department_and_hears_why()
+    {
+        var config = Repo.CachedTenant("thornveld_vet");
+        var start = AgentBriefing.BuildStaff(config, new TenantContext { TenantId = "thornveld_vet" }, DateTimeOffset.UtcNow, "0821234567", "accounts", "query about an invoice");
+        Assert.Equal("Pieter", start.AgentName);
+        Assert.Equal("Accounts, Pieter speaking.", start.Greeting);
+        Assert.Equal("realtime-cedar", start.Voice);
+        Assert.Equal("accounts", start.StaffDepartment);
+        Assert.Equal("query about an invoice", start.TransferReason);
+        Assert.Equal("accounts", start.Departments[0].Id); // Their own first; the rest stay so they can pass a caller on.
+        Assert.Equal(config.Departments.Length, start.Departments.Count);
+    }
+
+    [Fact]
+    public void Every_department_has_a_staff_member_and_unknown_ones_are_refused()
+    {
+        foreach (var id in Repo.TenantIds())
+        {
+            var config = Repo.Tenant(id);
+            Assert.All(config.Departments, d => Assert.True(config.Agent.Staff.ContainsKey(d.Id), $"{id}: {d.Id}"));
+        }
+
+        var thornveld = Repo.CachedTenant("thornveld_vet");
+        var bad = thornveld with { Agent = thornveld.Agent with { Staff = thornveld.Agent.Staff.SetItem("grooming", new StaffMember { Name = "Sam", Greeting = "Grooming." }) } };
+        Assert.Contains(bad.Validate(Repo.Matrix()), e => e.Contains("unknown department grooming", StringComparison.Ordinal));
     }
 
     [Fact]

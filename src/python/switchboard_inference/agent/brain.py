@@ -101,6 +101,9 @@ class Persona:
     departments: Sequence[Department]
     local_time: str
     purpose: str = ""
+    # A staff member a transfer reached: their department's id, and the receptionist's reason for the transfer.
+    staff_department: str = ""
+    transfer_reason: str = ""
 
 
 def _clean(text: str) -> str:
@@ -110,19 +113,43 @@ def _clean(text: str) -> str:
     return text
 
 
+def _staff_lines(p: Persona) -> tuple[str, str]:
+    """Who a staff member is, and how the call reached them."""
+    own = next((d for d in p.departments if d.id == p.staff_department), None)
+    team = p.staff_department.replace("_", " ")
+    who = f"You are {p.agent_name}, who works in the {team} team at {_clean(p.business_name)}"
+    who += f", which handles {own.handles}." if own else "."
+    reason = _clean(p.transfer_reason).replace('"', "'")
+    opening = (
+        "The receptionist has just put this caller through to you"
+        + (f', with this note: "{reason}"' if reason else ", without a note")
+        + f'. You have already answered with: "{_clean(p.greeting)}"\n'
+        "The caller has already explained themselves to the receptionist, so use the note: don't make them start over, "
+        "and ask only for what you still need. Help them yourself as far as the business facts allow; you're the person "
+        "they were sent to. Transfer only if it belongs to another team. For anything medical, veterinary, legal or "
+        "financial, take their details and arrange for a qualified person to phone them back."
+    )
+    return who, opening
+
+
 def build_system_prompt(p: Persona) -> str:
     departments = "\n".join(
         f"- {d.id}: {d.handles}. {'Open now' if d.open_now else 'Closed now'}"
         + ("" if d.open_now else f", so a transfer goes to {d.when_closed}")
         + (". Handles emergencies at any hour" if d.emergency else "")
         for d in p.departments
+        if d.id != p.staff_department
     )
-    opening = (
-        f"You placed this call. Its purpose: {_clean(p.purpose)}"
-        if p.purpose
-        else f'You have already answered with: "{_clean(p.greeting)}"'
-    )
-    return f"""You are {p.agent_name}, the receptionist who answers the phone for {_clean(p.business_name)}. You are an AI assistant, and you say so if asked.
+    if p.staff_department:
+        who, opening = _staff_lines(p)
+    else:
+        who = f"You are {p.agent_name}, the receptionist who answers the phone for {_clean(p.business_name)}."
+        opening = (
+            f"You placed this call. Its purpose: {_clean(p.purpose)}"
+            if p.purpose
+            else f'You have already answered with: "{_clean(p.greeting)}"'
+        )
+    return f"""{who} You are an AI assistant, and you say so if asked.
 
 This is a live phone call. {opening}
 It is {p.local_time} where the business is.

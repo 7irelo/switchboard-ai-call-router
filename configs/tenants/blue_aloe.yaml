@@ -46,8 +46,8 @@ agent:
   greeting: "Blue Aloe Cover Brokers, Kit speaking. How can I help?"
   extensions: ["27005550205", "27005550210", "27005550215"]
   # The same receptionist on OpenAI Realtime: on the second number it replies in text spoken by Sienna's voice,
-  # on the third it speaks in Realtime's own Marin voice.
-  voice_by_extension: { "27005550210": realtime+flux-sienna-en, "27005550215": realtime-marin }
+  # on the third it speaks in Realtime's own Cedar voice.
+  voice_by_extension: { "27005550210": realtime+flux-sienna-en, "27005550215": realtime-cedar }
   caller_id_name: Blue Aloe Cover Brokers
   caller_id_number: "27005550205"
   department_notes:
@@ -55,6 +55,13 @@ agent:
     policy_admin: "changes to an existing policy: adding a car, a new address, cover amounts"
     claims: "lodging or following up a claim after an incident"
     assist_24h: "roadside and home assist, and emergencies happening right now, at any hour"
+  # For testing transfers: an AI staff member answers each department's queue (extensions 2X1 upward).
+  staff_voice: realtime-cedar
+  staff:
+    front_desk: { name: Fatima, greeting: "Front desk, Fatima speaking." }
+    policy_admin: { name: Werner, greeting: "Policy admin, Werner speaking." }
+    claims: { name: Lindiwe, greeting: "Claims, Lindiwe speaking." }
+    assist_24h: { name: Tshepo, greeting: "Blue Aloe Assist, Tshepo speaking." }
   knowledge: |
     Blue Aloe is a short-term insurance broker for car, home contents and buildings cover. It compares several insurers and doesn't sell life cover.
     Office hours: Monday to Thursday 08:30 to 17:00, Friday 08:30 to 16:00.
